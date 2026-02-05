@@ -1,98 +1,110 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useState, useCallback } from 'react' //  เพิ่ม useCallback
+import { useFocusEffect } from 'expo-router'  //  เพิ่ม useFocusEffect (ถ้าใช้ React Navigation ให้ import จาก '@react-navigation/native')
+import { 
+  FlatList, 
+  Text, 
+  TouchableOpacity, 
+  View, 
+  StyleSheet, 
+  SafeAreaView, 
+  Alert 
+} from 'react-native'
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
-
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
-
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
-  );
+type Snack = {
+  snackName: string,
+  snackPrice: string
 }
 
+export default function Home() {
+
+  const [allSnack, setAllSnack] = useState<Snack[]>([])
+
+  //  เปลี่ยนจาก useEffect เป็น useFocusEffect
+  // โค้ดนี้จะทำงานทุกครั้งที่ "กลับมา" ที่หน้านี้
+  useFocusEffect(
+    useCallback(() => {
+      loadSnack()
+    }, [])
+  );
+
+  async function loadSnack() {
+    try {
+      const data = await AsyncStorage.getItem("snack")
+      if (data != null) {
+        setAllSnack(JSON.parse(data))
+      }
+    } catch (e) {
+      console.error("Error loading snack", e)
+    }
+  }
+
+  async function removeSnack(index : number) {
+    Alert.alert("ยืนยัน", "ต้องการลบรายการนี้ใช่ไหม?", [
+      { text: "ยกเลิก", style: "cancel" },
+      { 
+        text: "ลบ", 
+        style: "destructive", 
+        onPress: async () => {
+          const newSnack = allSnack.filter((_, i) => i != index)
+          setAllSnack(newSnack)
+          await AsyncStorage.setItem("snack", JSON.stringify(newSnack))
+        }
+      }
+    ])
+  }
+
+  const renderSnackItem = ({ item, index }: { item: Snack, index: number }) => (
+    <View style={styles.card}>
+      <View style={styles.snackInfo}>
+        <Text style={styles.snackName}>{item.snackName}</Text>
+        <Text style={styles.snackPrice}>{item.snackPrice} บาท</Text>
+      </View>
+      
+      <TouchableOpacity 
+        style={styles.deleteButton} 
+        onPress={() => removeSnack(index)}
+      >
+        <Text style={styles.deleteText}>ลบ</Text>
+      </TouchableOpacity>
+    </View>
+  )
+
+  return (
+    <SafeAreaView style={styles.container}>
+        <View style={styles.headerContainer}>
+          <Text style={styles.headerTitle}>🍿 รายการขนม</Text>
+          <Text style={styles.headerSubtitle}>ทั้งหมด {allSnack.length} รายการ</Text>
+        </View>
+
+        <FlatList
+          data={allSnack}
+          keyExtractor={(_, i) => i.toString()}
+          renderItem={renderSnackItem}
+          contentContainerStyle={styles.listContent}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>ยังไม่มีรายการขนม</Text>
+            </View>
+          }
+        />
+    </SafeAreaView>
+  )
+}
+
+
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
+  container: { flex: 1, backgroundColor: '#F5F7FA' },
+  headerContainer: { padding: 20, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E1E4E8', marginBottom: 10 },
+  headerTitle: { fontSize: 28, fontWeight: 'bold', color: '#333' },
+  headerSubtitle: { fontSize: 14, color: '#666', marginTop: 4 },
+  listContent: { paddingHorizontal: 20, paddingBottom: 40 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 16, marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 3.84, elevation: 3 },
+  snackInfo: { flex: 1 },
+  snackName: { fontSize: 18, fontWeight: '600', color: '#2D3748', marginBottom: 4 },
+  snackPrice: { fontSize: 16, color: '#48BB78', fontWeight: '500' },
+  deleteButton: { backgroundColor: '#FFF5F5', paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: '#FEB2B2' },
+  deleteText: { color: '#E53E3E', fontWeight: 'bold', fontSize: 14 },
+  emptyContainer: { alignItems: 'center', marginTop: 50 },
+  emptyText: { fontSize: 16, color: '#A0AEC0' }
+})
